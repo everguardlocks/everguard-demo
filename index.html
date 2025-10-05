@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EverGuard Secure App — Demo v0.9 (Single‑Admin, Tech Label Edits, Auto‑Placement, Sensitive Chat)</title>
+<style>
+  :root{--ink:#e6e8ea;--muted:#9fb1ad;--bg:#0a1311;--panel:#0f1e1b;--accent:#DBB183;--border:rgba(219,177,131,.22)}
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);background:linear-gradient(180deg,#0b1613,#070c0b);
+    font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+  header{position:sticky;top:0;z-index:50;background:rgba(17,42,37,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:32px;height:32px;border-radius:10px;background:conic-gradient(from 90deg,#DBB183,#9C6D32,#0f1e1b,#DBB183);box-shadow:0 0 0 2px rgba(219,177,131,.25) inset}
+  .hint{color:var(--muted);font-size:12px}
+  .layout{display:grid;grid-template-columns:300px 1fr;gap:16px;padding:16px}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .sidebar{padding:12px} .content{padding:12px;min-height:70vh}
+  .nav{display:flex;flex-direction:column;gap:8px} .nav button{display:flex;justify-content:space-between;align-items:center}
+  .btn{padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0b1513;color:var(--ink);cursor:pointer}
+  .gold{background:linear-gradient(180deg,#e8cfa9,#b18b51);color:#0b0e0d;border:0}
+  .card{background:#0f1e1b;border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .tag{font-size:11px;padding:4px 8px;border:1px solid var(--border);border-radius:999px;background:rgba(219,177,131,.12)}
+  .pill{padding:3px 8px;border-radius:999px;border:1px solid var(--border);font-size:12px}
+  .ok{color:#22c55e;border-color:rgba(34,197,94,.4)} .warn{color:#f59e0b;border-color:rgba(245,158,11,.4)} .danger{color:#f87171;border-color:rgba(248,113,113,.4)}
+  input,select{background:#0b1513;color:var(--ink);border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:8px;border-bottom:1px solid rgba(219,177,131,.12);text-align:left}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .toolbar{position:sticky;top:54px;z-index:20;background:rgba(17,42,37,.9);backdrop-filter:blur(8px);padding:8px;border:1px solid var(--border);border-radius:10px;margin-bottom:10px}
+  .toast{position:fixed;top:68px;right:16px;z-index:60;display:none;padding:10px 12px;border-radius:10px;background:#112A25;border:1px solid var(--border)}
+  .wm{position:fixed;right:10px;bottom:10px;font-size:12px;color:rgba(219,177,131,.85);background:rgba(11,21,19,.6);padding:6px 8px;border:1px solid var(--border);border-radius:10px;backdrop-filter:blur(6px)}
+  dialog{border:1px solid var(--border);background:#0f1e1b;color:#fff;border-radius:12px;padding:0;max-width:820px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+  dialog header{position:static;background:#112A25;border-bottom:1px solid var(--border);padding:10px 12px;border-radius:12px 12px 0 0}
+  dialog .body{padding:12px;max-height:65vh;overflow:auto} dialog .actions{display:flex;gap:8px;justify-content:flex-end;padding:10px 12px;border-top:1px solid var(--border)}
+  .chatwrap{height:60vh;display:grid;grid-template-rows:auto 1fr auto;gap:8px}
+  .chatmsgs{overflow:auto;border:1px solid var(--border);border-radius:10px;padding:8px;background:#0b1513}
+  .msg{margin:6px 0;padding:8px;border:1px solid var(--border);border-radius:10px;background:#0e1816}
+  .sensitive{background:#18100e;border-color:#5e4a34}
+  .mask{filter:blur(4px)} .link{color:#DBB183;text-decoration:underline;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo"></div><div><strong>EverGuard Secure App</strong><div class="hint">Demo v0.9 · single‑admin · tech label edits · auto‑placement · sensitive chat</div></div></div>
+  <div class="row">
+    <label class="hint">Role</label>
+    <select id="role">
+      <option value="tech:Jordan">Tech – Jordan</option>
+      <option value="admin:Alex">Admin – Alex</option>
+      <option value="admin:Blake">Admin – Blake</option>
+    </select>
+    <button class="btn gold" id="loginBtn">Login</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="panel sidebar">
+    <div class="nav" id="nav">
+      <button class="btn" data-view="clients">Clients</button>
+      <button class="btn" data-view="requests">Requests <span class="pill warn" id="pendingBadge">0</span></button>
+      <button class="btn" data-view="generator">Generator</button>
+      <button class="btn" data-view="import">Import</button>
+      <button class="btn" data-view="library">Library</button>
+      <button class="btn" data-view="chat">Chat</button>
+      <button class="btn" data-view="ledger">Audit Ledger</button>
+    </div>
+    <div class="card">
+      <div class="row"><input id="q" placeholder="Search clients…"><button class="btn" id="searchBtn">Search</button></div>
+      <div class="hint" style="margin-top:6px">Search by name/address/label/door #</div>
+    </div>
+    <div class="card">
+      <div class="row"><button class="btn" id="verifyBtn">Verify audit chain</button><button class="btn" id="resetBtn">Reset demo</button></div>
+      <div class="hint" style="margin-top:6px">Secrets masked; exports disabled for Tech.</div>
+    </div>
+  </aside>
+
+  <main class="panel content">
+    <!-- Clients -->
+    <section id="screen-clients">
+      <div class="toolbar row"><span class="hint">Open a client asset to edit labels (Tech + Admin). Secrets stay masked until access reason + MFA when required.</span></div>
+      <div id="clientList"></div>
+    </section>
+
+    <!-- Requests -->
+    <section id="screen-requests" style="display:none">
+      <div class="toolbar row"><span class="hint">Tech can request generation; Admin fulfills. View-access requests show here.</span></div>
+      <div id="reqList"></div>
+    </section>
+
+    <!-- Generator -->
+    <section id="screen-generator" style="display:none">
+      <div class="toolbar row">
+        <span class="tag">MFA window: <span id="mfaStatus" class="danger">not verified</span></span>
+        <button class="btn" id="mfaBtn">Verify MFA</button>
+        <span class="hint">Admin needs MFA to Generate/Publish/Place. Tech can submit a generation request.</span>
+      </div>
+      <div class="card" style="display:grid;grid-template-columns:360px 1fr;gap:14px">
+        <div>
+          <label>System</label>
+          <select id="mk_system">
+            <option value="std">Standard (SPM-style)</option>
+            <option value="sfic_a2">SFIC A2 (10-step)</option>
+            <option value="sfic_a3">SFIC A3 (8-step)</option>
+            <option value="sfic_a4">SFIC A4 (9-step)</option>
+          </select>
+          <div class="row" style="margin-top:8px">
+            <div style="flex:1"><label>Pins</label><select id="mk_pins"><option>5</option><option selected>6</option><option>7</option></select></div>
+            <div style="flex:1"><label>MACS</label><input id="mk_macs" type="number" value="7"></div>
+          </div>
+          <div class="row">
+            <div style="flex:1"><label>Groups</label><input id="mk_groups" type="number" value="3"></div>
+            <div style="flex:1"><label>CKs/group</label><input id="mk_cks" type="number" value="6"></div>
+          </div>
+          <label>Allowed digits</label><input id="mk_digits" value="0-9">
+          <label>Progression order</label><input id="mk_order" value="2,4,6">
+          <label>Constant chambers</label><input id="mk_consts" value="1,3,5">
+          <label>Disallow digits per chamber (JSON)</label><input id="mk_bans" value="{}">
+          <div class="row" style="margin-top:10px">
+            <button class="btn gold" id="mk_generate">Generate Draft (Admin, MFA)</button>
+            <button class="btn" id="mk_request">Request Generation (Tech)</button>
+            <button class="btn" id="mk_publish" disabled>Publish & Place (Admin, MFA)</button>
+          </div>
+          <div class="hint" style="margin-top:6px">Pin stacks are illustrative only.</div>
+        </div>
+        <div>
+          <div id="mk_out"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Import -->
+    <section id="screen-import" style="display:none">
+      <div class="toolbar row">
+        <span class="tag">MFA window: <span id="mfaStatus2" class="danger">not verified</span></span>
+        <button class="btn" id="mfaBtn2">Verify MFA</button>
+        <span class="hint">Admin can generate drafts from CSV/OCR with MFA.</span>
+      </div>
+      <div class="card">
+        <strong>CSV/XLSX (HPC profile)</strong>
+        <div class="row" style="margin-top:8px">
+          <input type="file" id="csvFile" accept=".csv">
+          <label><input type="checkbox" id="hpcMode" checked> HPC-compatible profile</label>
+          <button class="btn" id="parseCsvBtn">Preview</button>
+        </div>
+        <div id="csvPreview" class="card" style="display:none"></div>
+      </div>
+      <div class="card">
+        <strong>Mock OCR (PDF/Image)</strong>
+        <div class="card" id="ocrDrop" style="border:2px dashed rgba(219,177,131,.3);text-align:center;padding:16px">Drop a PDF/image here (simulated)…</div>
+        <div id="ocrPreview" class="card" style="display:none"></div>
+      </div>
+    </section>
+
+    <!-- Library -->
+    <section id="screen-library" style="display:none">
+      <div class="toolbar row"><span class="hint">Staging holds newly published charts (pre‑placement). Admin places them to clients. Multiple charts per client supported.</span></div>
+      <div class="card">
+        <strong>Staging / New Charts</strong>
+        <div id="stageList"></div>
+      </div>
+      <div class="card">
+        <strong>Placed Charts (by client)</strong>
+        <div id="placedList"></div>
+      </div>
+    </section>
+
+    <!-- Chat -->
+    <section id="screen-chat" style="display:none">
+      <div class="toolbar row">
+        <span class="tag">Chat</span>
+        <span class="hint">Standard and Sensitive (E2EE-simulated). Sensitive messages are masked until decrypted.</span>
+      </div>
+      <div class="card">
+        <div class="row">
+          <button class="btn" data-ctab="standard">Standard</button>
+          <button class="btn" data-ctab="sensitive">Sensitive</button>
+        </div>
+        <div class="chatwrap">
+          <div class="row">
+            <select id="chatRoom">
+              <option value="global">#global</option>
+              <option value="bankMesa">#client: Bank of Mesa</option>
+              <option value="sunValley">#client: Sun Valley CU</option>
+            </select>
+            <span class="hint">Use Sensitive for combos/bittings/drill points.</span>
+          </div>
+          <div id="chatMsgs" class="chatmsgs"></div>
+          <div class="row">
+            <input id="chatText" placeholder="Type a message… (Sensitive tab masks until Decrypt) " style="flex:1">
+            <button class="btn gold" id="chatSend">Send</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ledger -->
+    <section id="screen-ledger" style="display:none">
+      <div class="toolbar row">
+        <span class="hint">Evidence view (append-only). Use filters to focus.</span>
+        <input id="fltActor" placeholder="actor id (e.g., Jordan)" style="width:150px">
+        <input id="fltAction" placeholder="action contains…" style="width:170px">
+        <button class="btn" id="applyFilters">Filter</button>
+        <button class="btn" id="clearFilters">Clear</button>
+      </div>
+      <div class="card">
+        <table><thead><tr><th>#</th><th>time</th><th>actor</th><th>action</th><th>record</th><th>prev</th><th>hash</th></tr></thead><tbody id="ledgerBody"></tbody></table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="wm mono" id="wm"></div>
+<div class="toast" id="toast"></div>
+
+<!-- MFA modal -->
+<dialog id="mfaModal">
+  <header><strong>MFA Required</strong></header>
+  <div class="body">
+    <p class="hint">Use passkey (TouchID/FaceID) or a 6‑digit TOTP code.</p>
+    <div class="row">
+      <button class="btn gold" id="mfaPasskey">Use Passkey</button>
+      <div>
+        <label class="hint">or enter TOTP</label>
+        <div class="row"><input id="mfaTotp" placeholder="123456" maxlength="6" style="width:120px"><button class="btn" id="mfaTotpBtn">Verify</button></div>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:6px">Demo only: both options simulate success for 5 minutes.</p>
+  </div>
+  <div class="actions"><button class="btn" id="mfaCancel">Cancel</button></div>
+</dialog>
+
+<!-- Label Editor modal -->
+<dialog id="labelModal">
+  <header><strong>Edit Labels</strong> <span class="hint" id="labelChartId"></span></header>
+  <div class="body"><div id="labelTable"></div></div>
+  <div class="actions"><button class="btn" id="labelClose">Close</button></div>
+</dialog>
+
+<script>
+// ===== State & Storage =====
+const LS={
+  role:'eg_role_v9', mfa:'eg_mfa_v9', ledger:'eg_ledger_v9',
+  draft:'eg_draft_v9', library:'eg_library_v9', placements:'eg_placements_v9', labels:'eg_labels_v9',
+  requests:'eg_requests_v9', chat:'eg_chat_v9'
+};
+function get(k,d){ try{return JSON.parse(localStorage.getItem(k) ?? JSON.stringify(d));}catch{ return d; } }
+function set(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+let role=get(LS.role,'tech:Jordan');
+function actor(){ return role; }
+function isAdmin(){ return role.startsWith('admin:'); }
+function isTech(){ return role.startsWith('tech:'); }
+function userId(){ return role.split(':')[1]; }
+
+// Seed clients & assets
+const clientsSeed=[
+  {id:'c1',name:'Bank of Mesa - Downtown',address:'10 E Main St, Mesa, AZ',assets:[{type:'safe',label:'Main Vault'},{type:'keys',label:'Master Key Charts'}]},
+  {id:'c2',name:'Sun Valley Credit Union - Tempe',address:'1212 S Mill Ave, Tempe, AZ',assets:[{type:'access',label:'ACS Server'},{type:'keys',label:'Master Key Charts'}]},
+  {id:'c3',name:'Desert Ridge Logistics',address:'7740 E Via Ventura, Scottsdale, AZ',assets:[{type:'doors',label:'Warehouse South Gate'},{type:'keys',label:'Master Key Charts'}]}
+];
+let clients=clientsSeed.slice();
+
+// ===== Toast/Watermark =====
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',1500); }
+function setWM(){ document.getElementById('wm').textContent = `${role} · ${new Date().toLocaleString()}`; }
+
+// ===== Ledger (append-only with sha256) =====
+async function sha256Hex(input){ const enc=new TextEncoder(); const digest=await crypto.subtle.digest('SHA-256', enc.encode(input)); return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+async function log(action, record){ const L=get(LS.ledger,[]); const prev=L.length?L[0].hash:'GENESIS'; const payload=JSON.stringify({ts:Date.now(),actor:actor(),action,record}); const hash=await sha256Hex(prev+'|'+payload); L.unshift({prev,hash,payload}); set(LS.ledger,L); if(currentView==='ledger') renderLedger(); }
+async function verifyChain(){ const L=get(LS.ledger,[]); for(let i=L.length-1;i>=0;i--){ const prev=i===L.length-1?'GENESIS':L[i+1].hash; const h=await sha256Hex(prev+'|'+L[i].payload); if(h!==L[i].hash){ alert('Ledger mismatch at item '+(L.length-i)); return; } } alert('Ledger OK.'); }
+
+// ===== MFA =====
+function mfa(){ return get(LS.mfa,{okUntil:0}); }
+function setMfa(v){ set(LS.mfa,v); updateMfaBadges(); }
+function requireMFA(){ return mfa().okUntil>Date.now(); }
+function updateMfaBadges(){
+  const now=Date.now(); const ok=mfa().okUntil>now;
+  const s1=document.getElementById('mfaStatus'); if(s1){ s1.textContent= ok?('OK until '+new Date(mfa().okUntil).toLocaleTimeString()):'not verified'; s1.className= ok?'ok':'danger'; }
+  const s2=document.getElementById('mfaStatus2'); if(s2){ s2.textContent= ok?('OK until '+new Date(mfa().okUntil).toLocaleTimeString()):'not verified'; s2.className= ok?'ok':'danger'; }
+}
+
+// ===== Requests =====
+function reqs(){ return get(LS.requests,[]); }
+function setReqs(v){ set(LS.requests,v); updatePending(); if(currentView==='requests') renderRequests(); }
+function updatePending(){ const count=reqs().filter(r=>r.status==='pending').length; const b=document.getElementById('pendingBadge'); if(b){ b.textContent=count; b.className='pill ' + (count?'warn':'ok'); }}
+
+// ===== Labels =====
+function labelsStore(){ return get(LS.labels,{}); }
+function setLabelsStore(v){ set(LS.labels,v); }
+
+// ===== Library / Draft / Placements =====
+function draft(){ return get(LS.draft,null); }
+function setDraft(v){ set(LS.draft,v); renderDraft(); }
+function library(){ return get(LS.library,[]); }
+function setLibrary(v){ set(LS.library,v); if(currentView==='library') renderLibrary(); }
+function placements(){ return get(LS.placements,[]); }
+function setPlacements(v){ set(LS.placements,v); if(currentView==='clients' || currentView==='library') { renderClients(searchTerm()); renderLibrary(); } }
+
+// ===== Utilities =====
+function id(p){ return p+Math.random().toString(36).slice(2,8); }
+function copy(o){ return JSON.parse(JSON.stringify(o)); }
+function parseRange(spec){ if(spec.includes('-')){ const[a,b]=spec.split('-').map(s=>parseInt(s,10)); const out=[]; for(let i=a;i<=b;i++) out.push(i); return out;} return spec.split(',').map(s=>parseInt(s,10)).filter(n=>!isNaN(n)); }
+function rnd(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+function macsOk(bits, macs){ for(let i=1;i<bits.length;i++){ if(Math.abs(bits[i]-bits[i-1])>macs) return false; } return true; }
+
+// ===== Generator =====
+function mkProgression(digits,count){ const set=new Set(); while(set.size<count && set.size<digits.length){ set.add(digits[rnd(0,digits.length-1)]);} return Array.from(set); }
+function stacksFor(system, ck, mk, gmk){
+  const totals={std:10,sfic_a2:23,sfic_a3:16,sfic_a4:14}; const controlConst={sfic_a2:10,sfic_a3:7,sfic_a4:6};
+  const tot=totals[system]||10; const cuts=[ck,mk,gmk].filter(v=>v!==undefined); const uniq=[...new Set(cuts)].sort((a,b)=>a-b);
+  const base=uniq[0]; let masters=[]; for(let i=1;i<uniq.length;i++){ masters.push(uniq[i]-uniq[i-1]); }
+  const bottom=base; const msum=masters.reduce((a,b)=>a+b,0); const top=Math.max(1, tot-(bottom+msum)); const operating={B:bottom,M:masters,T:top};
+  let control=null; if(system!=='std'){ const cc=controlConst[system]||0; const topCtl=Math.max(1, tot-(bottom+cc)); control={B:bottom,C:cc,T:topCtl}; }
+  return {operating, control};
+}
+function genBase(pins, digits, macs, bans){
+  let tries=0; while(tries++<5000){
+    const out=[]; for(let i=0;i<pins;i++){ const ch=(i+1).toString(); const allowed=bans[ch]?digits.filter(d=>!bans[ch].includes(d)):digits; out.push(allowed[rnd(0,allowed.length-1)]); }
+    if(macsOk(out,macs)) return out;
+  } throw new Error('Unable to find base bitting');
+}
+function buildChartFromParams(params){
+  const {system,pins,groups,cks,digits,macs,order,constants,bans}=params;
+  const gmk=genBase(pins,digits,macs,bans);
+  const families=[];
+  for(let g=0;g<groups;g++){
+    let mk=copy(gmk);
+    (constants||[]).forEach(ch=>{ const idx=ch-1; const choices=digits.filter(d=>d!==mk[idx]); mk[idx]=choices.length?choices[rnd(0,choices.length-1)]:mk[idx]; });
+    let safe=0; while(!macsOk(mk,macs) && safe++<100){ const idx=(constants||[1])[rnd(0,Math.max(0,(constants||[1]).length-1))]-1; const choices=digits.filter(d=>d!==mk[idx]); mk[idx]=choices.length?choices[rnd(0,choices.length-1)]:mk[idx]; }
+    families.push({label:String.fromCharCode(65+g), mk});
+  }
+  const seen=new Set(); const allKeys=[]; const fmt=b=>b.join('-');
+  function addKey(sym,bits,type){ const k=fmt(bits); if(seen.has(k)) return false; if(!macsOk(bits,macs)) return false; seen.add(k); allKeys.push({symbol:sym,type,bits}); return true; }
+  addKey('GMK G1',gmk,'GMK'); families.forEach(f=>addKey(`MK ${f.label}`,f.mk,'MK'));
+  const orderArr=order, digitsArr=digits;
+  function mkProg(digs,count){ return mkProgression(digs,count); }
+  for(const fam of families){
+    const perCh={}; orderArr.forEach(ch=>perCh[ch]=mkProg(digitsArr, Math.min(cks,digitsArr.length)));
+    let created=0,attempt=0;
+    while(created<cks && attempt++<5000){
+      let ck=copy(fam.mk);
+      for(const ch of orderArr){ const vals=perCh[ch]; ck[ch-1]=vals[rnd(0,vals.length-1)]; }
+      if(addKey(`CK ${fam.label}${String(created+1).padStart(2,'0')}`, ck, 'CK')) created++;
+    }
+  }
+  const gmkBits=allKeys.find(k=>k.type==='GMK').bits;
+  const mkMap={}; allKeys.filter(k=>k.type==='MK').forEach(k=>{ mkMap[k.symbol.split(' ')[1]]=k.bits; });
+  const keyRows=allKeys.map(k=>{
+    let stacks=null;
+    if(k.type==='CK'){ const fam=k.symbol.replace('CK ','').charAt(0); const mkBits=mkMap[fam]; stacks = k.bits.map((b,i)=>stacksFor(system, b, mkBits[i], gmkBits[i])); }
+    return {...k, stacks};
+  });
+  const chartId=id('chart:');
+  return {chartId, system, pins, groups, cks, keys:keyRows, createdBy:userId(), createdAt:Date.now(), status:'draft'};
+}
+function getParamsFromUI(){
+  const pins=parseInt(document.getElementById('mk_pins').value,10);
+  const system=document.getElementById('mk_system').value;
+  const groups=parseInt(document.getElementById('mk_groups').value,10);
+  const cks=parseInt(document.getElementById('mk_cks').value,10);
+  const digits=parseRange(document.getElementById('mk_digits').value);
+  const macs=parseInt(document.getElementById('mk_macs').value,10);
+  const order=document.getElementById('mk_order').value.split(',').map(s=>parseInt(s.trim(),10)).filter(x=>!isNaN(x));
+  const constants=document.getElementById('mk_consts').value.split(',').map(s=>parseInt(s.trim(),10)).filter(x=>!isNaN(x));
+  let bans={}; try{bans=JSON.parse(document.getElementById('mk_bans').value||'{}');}catch{ toast('Bans JSON invalid'); return null; }
+  return {system,pins,groups,cks,digits,macs,order,constants,bans};
+}
+function generateDraftFromParams(params){
+  const d=buildChartFromParams(params);
+  setDraft(d); document.getElementById('mk_publish').disabled=false;
+  log('draft_generated_admin', d.chartId); toast('Draft generated');
+  renderDraft();
+}
+function generateChartAdmin(){
+  if(!isAdmin()){ toast('Admin only'); return; }
+  if(!requireMFA()){ document.getElementById('mfaModal').showModal(); toast('MFA required'); return; }
+  const params=getParamsFromUI(); if(!params) return;
+  generateDraftFromParams(params);
+}
+function requestGenerationTech(){
+  if(!isTech()){ toast('Tech-only'); return; }
+  const params=getParamsFromUI(); if(!params) return;
+  const rq=reqs(); rq.unshift({ id:id('R'), kind:'generate_request', status:'pending', payload:{ params, requestedBy:userId(), ts:Date.now() } });
+  setReqs(rq); log('generate_request_created', userId()); toast('Generation request sent to Admins');
+}
+function publishAndPlace(){
+  if(!isAdmin()){ toast('Admin only'); return; }
+  if(!requireMFA()){ document.getElementById('mfaModal').showModal(); toast('MFA required'); return; }
+  const d=draft(); if(!d){ toast('No draft'); return; }
+  // Publish to Library staging
+  const lib=library(); const Ls=labelsStore(); lib.unshift({ chartId:d.chartId, system:d.system, pins:d.pins, keys:d.keys, labels:Ls[d.chartId]||{}, createdAt:Date.now(), status:'staging' }); setLibrary(lib);
+  log('publish_chart_admin', d.chartId);
+  // Prompt place to client
+  const choice = prompt('Place chart into client:\n1) Bank of Mesa - Downtown\n2) Sun Valley Credit Union - Tempe\n3) Desert Ridge Logistics','1');
+  const map={'1':'c1','2':'c2','3':'c3'}; const cid=map[choice?.trim()];
+  if(cid){
+    const assetLabel='Master Key Charts';
+    const pl=placements(); pl.unshift({chartId:d.chartId, clientId:cid, assetLabel, status:'current', placedAt:Date.now(), placedBy:userId()}); setPlacements(pl);
+    // Remove from staging
+    setLibrary(library().filter(c=>c.chartId!==d.chartId));
+    log('placed_to_client', `${d.chartId} -> ${cid}`);
+    toast('Published & placed');
+  } else { toast('Published. Place later from Library.'); }
+  setDraft(null);
+  renderLibrary(); renderClients(searchTerm());
+  switchView('clients');
+}
+
+// ===== Draft render + labels (Tech can edit directly) =====
+function buildLabelTable(chartId){
+  const ch = library().find(x=>x.chartId===chartId);
+  const labels=labelsStore()[chartId]||{};
+  if(!ch) return '<div class="hint">Chart not found in library (might be placed only).</div>';
+  let html='<table><thead><tr><th>Symbol</th><th>Type</th><th>Label</th><th>Door #</th><th></th></tr></thead><tbody>';
+  ch.keys.filter(k=>k.type!=='GMK').forEach(k=>{
+    const sym=k.symbol; const lr=labels[sym]||{label:'',door:''};
+    html+=`<tr><td>${sym}</td><td>${k.type}</td>
+      <td><input class="lbl" data-sym="${sym}" value="${(lr.label||'').replace(/"/g,'&quot;')}" placeholder="e.g., Front Lobby"></td>
+      <td><input class="dr" data-sym="${sym}" value="${(lr.door||'').replace(/"/g,'&quot;')}" placeholder="101"></td>
+      <td><button class="btn" data-save="${sym}">Save</button></td></tr>`;
+  });
+  html+='</tbody></table>'; return html;
+}
+function openLabelEditor(chartId){
+  const dlg=document.getElementById('labelModal'); document.getElementById('labelChartId').textContent=chartId;
+  const wrap=document.getElementById('labelTable'); wrap.innerHTML=buildLabelTable(chartId);
+  wrap.querySelectorAll('[data-save]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const sym=btn.getAttribute('data-save');
+      const lbl=wrap.querySelector(`.lbl[data-sym="${sym}"]`).value;
+      const door=wrap.querySelector(`.dr[data-sym="${sym}"]`).value;
+      const Ls=labelsStore(); Ls[chartId]=Ls[chartId]||{}; const before=copy(Ls[chartId][sym]||{label:'',door:''});
+      Ls[chartId][sym]={label:lbl||'',door:door||''}; setLabelsStore(Ls);
+      log(isAdmin()?'label_update_admin':'label_update_tech', `${chartId}/${sym} :: ${before.label}|${before.door} -> ${lbl}|${door}`);
+      toast('Saved'); renderLibrary(); renderClients(searchTerm());
+    });
+  });
+  document.getElementById('labelClose').onclick=()=>dlg.close();
+  dlg.showModal();
+}
+function renderDraft(){
+  const d=draft(); const out=document.getElementById('mk_out'); if(!out) return; out.innerHTML='';
+  if(!d){ out.innerHTML='<div class="hint">No draft yet.</div>'; document.getElementById('mk_publish').disabled=true; return; }
+  const meta=document.createElement('div'); meta.className='row';
+  meta.innerHTML=`<span class="tag">Chart: ${d.chartId}</span><span class="tag">System: ${d.system.toUpperCase()}</span><span class="tag">Pins: ${d.pins}</span>`;
+  out.appendChild(meta);
+  const tbl=document.createElement('table'); tbl.innerHTML='<thead><tr><th>Symbol</th><th>Type</th><th>Bitting</th><th>Label</th><th>Door #</th><th>Stacks</th></tr></thead>';
+  const tb=document.createElement('tbody'); const L=labelsStore(); if(!L[d.chartId]) L[d.chartId]={};
+  d.keys.forEach(k=>{
+    const b=k.bits.join('-'); const sym=k.symbol; const lr=L[d.chartId][sym]||{label:'',door:''};
+    const stacksCell=(k.type==='CK' && k.stacks)?'<span class="mono muted">per-chamber</span>':'<span class="muted">–</span>';
+    const tr=document.createElement('tr'); tr.innerHTML=`<td>${sym}</td><td>${k.type}</td><td class="mono">${b}</td>
+      <td><input class="lbl" data-sym="${sym}" placeholder="e.g., Lobby" value="${lr.label}"></td>
+      <td><input class="dr" data-sym="${sym}" placeholder="101" value="${lr.door}"></td>
+      <td>${stacksCell}</td>`; tb.appendChild(tr);
+  });
+  tbl.appendChild(tb); out.appendChild(tbl);
+  out.querySelectorAll('input.lbl, input.dr').forEach(inp=>{
+    inp.onchange=()=>{
+      const sym=inp.getAttribute('data-sym'); const Ls=labelsStore(); Ls[d.chartId]=Ls[d.chartId]||{}; const row=Ls[d.chartId][sym]||{label:'',door:''};
+      const before=copy(row); if(inp.classList.contains('lbl')) row.label=inp.value; else row.door=inp.value; Ls[d.chartId][sym]=row; setLabelsStore(Ls);
+      log(isAdmin()?'label_update_admin':'label_update_tech', `${d.chartId}/${sym} :: ${before.label}|${before.door} -> ${row.label}|${row.door}`);
+    };
+  });
+  document.getElementById('mk_publish').disabled=false;
+}
+
+// ===== Library / Placement / Replace =====
+function renderLibrary(){
+  const stage=document.getElementById('stageList'); const lib=library(); stage.innerHTML='';
+  if(!lib.length){ stage.innerHTML='<div class="hint">No charts in staging.</div>'; }
+  lib.forEach(ch=>{
+    const card=document.createElement('div'); card.className='card';
+    const labelCount=Object.keys(ch.labels||{}).length;
+    card.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center">
+      <div><strong>${ch.chartId}</strong> <span class="hint">${ch.system.toUpperCase()} · Pins ${ch.pins} · ${ch.keys.length} keys · ${labelCount} labels</span></div>
+      <div class="row">
+        <button class="btn" data-editlabels>Edit labels</button>
+        <button class="btn" data-print>Export PDF</button>
+        ${isAdmin()?'<button class="btn gold" data-place>Place…</button>':''}
+      </div>
+    </div>`;
+    stage.appendChild(card);
+    card.querySelector('[data-print]').addEventListener('click',()=>printSheet(ch));
+    card.querySelector('[data-editlabels]').addEventListener('click',()=>openLabelEditor(ch.chartId));
+    card.querySelector('[data-place]')?.addEventListener('click',()=>{
+      if(!requireMFA()){ document.getElementById('mfaModal').showModal(); return; }
+      const choice = prompt('Place chart into client:\n1) Bank of Mesa - Downtown\n2) Sun Valley Credit Union - Tempe\n3) Desert Ridge Logistics','1');
+      const map={'1':'c1','2':'c2','3':'c3'}; const cid=map[choice?.trim()]; if(!cid) return;
+      const assetLabel='Master Key Charts'; const pl=placements(); pl.unshift({chartId:ch.chartId, clientId:cid, assetLabel, status:'current', placedAt:Date.now(), placedBy:userId()}); setPlacements(pl);
+      setLibrary(library().filter(c=>c.chartId!==ch.chartId)); log('placed_to_client', `${ch.chartId} -> ${cid}`); toast('Placed');
+    });
+  });
+
+  const placed=document.getElementById('placedList'); placed.innerHTML='';
+  const pl=placements(); if(!pl.length){ placed.innerHTML='<div class="hint">No placed charts yet.</div>'; return; }
+  const byClient={}; pl.forEach(p=>{ byClient[p.clientId]=byClient[p.clientId]||[]; byClient[p.clientId].push(p); });
+  Object.entries(byClient).forEach(([cid, arr])=>{
+    const c=clients.find(x=>x.id===cid); const box=document.createElement('div'); box.className='card';
+    const title=`<strong>${c?c.name:cid}</strong> <span class="hint">${c?.address||''}</span>`;
+    const tbl=document.createElement('table'); tbl.innerHTML='<thead><tr><th>Chart</th><th>Asset</th><th>Status</th><th>Actions</th></tr></thead>';
+    const tb=document.createElement('tbody');
+    arr.forEach(p=>{
+      const tr=document.createElement('tr'); tr.innerHTML=`<td>${p.chartId}</td><td>${p.assetLabel}</td><td><span class="pill ok">${p.status}</span></td>
+        <td><button class="btn" data-editlabels>Edit labels</button> ${isAdmin()?'<button class="btn" data-replace>Replace…</button>':''}</td>`;
+      tb.appendChild(tr);
+      tr.querySelector('[data-editlabels]').addEventListener('click',()=>openLabelEditor(p.chartId));
+      tr.querySelector('[data-replace]')?.addEventListener('click',()=>replaceFlow(p));
+    });
+    tbl.appendChild(tb); box.innerHTML=title; box.appendChild(tbl); placed.appendChild(box);
+  });
+}
+function replaceFlow(placement){
+  if(!requireMFA()){ document.getElementById('mfaModal').showModal(); return; }
+  const lib=library(); if(!lib.length){ toast('No charts in staging to replace with.'); return; }
+  const choice=prompt('Replace with which staging chartId? (paste exact id)', lib[0].chartId);
+  const newChart=lib.find(c=>c.chartId===choice); if(!newChart){ toast('Not found'); return; }
+  if(!confirm(`Replace ${placement.chartId} with ${newChart.chartId}?`)) return;
+  placement.chartId=newChart.chartId; placement.placedAt=Date.now(); setPlacements(placements());
+  setLibrary(lib.filter(c=>c.chartId!==newChart.chartId));
+  log('replace_with_diff', `${newChart.chartId} for ${placement.clientId}`); toast('Replaced (old archived)');
+}
+
+// ===== Clients =====
+function searchTerm(){ return document.getElementById('q').value.trim().toLowerCase(); }
+function renderClients(filter=''){
+  const wrap=document.getElementById('clientList'); wrap.innerHTML='';
+  const pl=placements();
+  const aug=clients.map(c=>{
+    const mine=pl.filter(p=>p.clientId===c.id);
+    const assets=copy(c.assets);
+    mine.forEach(p=> assets.push({type:'keys',label:'Master Key Charts',chartId:p.chartId}) );
+    return {...c, assets};
+  });
+  aug.filter(c => (c.name.toLowerCase().includes(filter) || (c.address||'').toLowerCase().includes(filter))).forEach(c=>{
+    const card=document.createElement('div'); card.className='card'; card.innerHTML=`<div><strong>${c.name}</strong> <span class="hint">· ${c.address||''}</span></div>`;
+    c.assets.forEach(a=>{
+      const item=document.createElement('div'); item.className='card'; item.style.background='#0b1513';
+      item.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center">
+        <div><span class="tag">${a.type}</span> <strong>${a.label}</strong></div>
+        <div class="row"><button class="btn" data-open>Open</button><button class="btn" data-request>Request access</button></div>
+      </div>`;
+      card.appendChild(item);
+      const open=()=>{
+        const tbl=document.createElement('table');
+        tbl.innerHTML='<thead><tr><th>Symbol</th><th>Label</th><th>Door #</th><th>Actions</th></tr></thead>';
+        const tb=document.createElement('tbody');
+        const ch = library().find(x=>x.chartId===a.chartId);
+        const labels=labelsStore()[a.chartId]||{};
+        if(ch){
+          ch.keys.filter(k=>k.type!=='GMK').forEach(k=>{
+            const sym=k.symbol; const lr=labels[sym]||{label:'',door:''};
+            const tr=document.createElement('tr');
+            tr.innerHTML = `<td>${sym}</td><td>${lr.label||'<span class="hint">—</span>'}</td><td>${lr.door||'<span class="hint">—</span>'}</td>
+              <td><button class="btn" data-edit>Edit label</button></td>`;
+            tb.appendChild(tr);
+            tr.querySelector('[data-edit]').addEventListener('click',()=>{
+              const newLabel=prompt('Label (what this key opens):', lr.label||'');
+              const newDoor=prompt('Door # (optional):', lr.door||'');
+              if(newLabel===null && newDoor===null) return;
+              const Ls=labelsStore(); Ls[a.chartId]=Ls[a.chartId]||{}; const before=copy(Ls[a.chartId][sym]||{label:'',door:''});
+              Ls[a.chartId][sym]={label:newLabel||'',door:newDoor||''}; setLabelsStore(Ls);
+              log(isAdmin()?'label_update_admin':'label_update_tech', `${a.chartId}/${sym} :: ${before.label}|${before.door} -> ${newLabel}|${newDoor}`);
+              renderClients(filter);
+            });
+          });
+        } else {
+          const tr=document.createElement('tr'); tr.innerHTML='<td colspan="4" class="hint">Chart data not available in this demo.</td>'; tb.appendChild(tr);
+        }
+        tbl.appendChild(tb); item.appendChild(tbl);
+      };
+      item.querySelector('[data-open]').addEventListener('click',open);
+      item.querySelector('[data-request]').addEventListener('click',()=>{
+        const rq=reqs(); rq.unshift({id:id('R'), kind:'view_access', status:'pending', payload:{clientId:c.id, asset:a.label}, ts:Date.now()}); setReqs(rq); toast('Request sent'); log('request_access', `${c.id}/${a.label}`);
+      });
+    });
+    wrap.appendChild(card);
+  });
+}
+
+// ===== CSV Import (admin generates) =====
+function parseCSV(text){
+  const rows=[]; let row=[]; let cur=''; let inQ=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(inQ){ if(c==='"' && text[i+1]==='"'){ cur+='"'; i++; } else if(c==='"'){ inQ=false; } else { cur+=c; } }
+    else { if(c==='"'){ inQ=true; } else if(c===','){ row.push(cur); cur=''; } else if(c==='\n'){ row.push(cur); rows.push(row); row=[]; cur=''; } else if(c==='\r'){ } else { cur+=c; } }
+  }
+  if(cur.length || row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+document.getElementById('parseCsvBtn').onclick=()=>{
+  const file=document.getElementById('csvFile').files[0]; if(!file){ toast('Choose a CSV'); return; }
+  const reader=new FileReader();
+  reader.onload=(e)=>{
+    const text=e.target.result; const rows=parseCSV(text);
+    if(rows.length<2){ toast('CSV too small'); return; }
+    const header=rows[0].map(h=>h.trim().toLowerCase());
+    const symIdx=header.findIndex(h=>['symbol','key','id'].includes(h));
+    const typeIdx=header.findIndex(h=>['type','level'].includes(h));
+    const labelIdx=header.findIndex(h=>['label','location','description','name'].includes(h));
+    const doorIdx=header.findIndex(h=>['door #','door','door_number','door number'].includes(h));
+    const chIdxs=[]; header.forEach((h,i)=>{ if(/^ch\d+$/i.test(h)) chIdxs.push(i); });
+    if(symIdx<0 || chIdxs.length===0){ toast('Missing SYMBOL or ch1..'); return; }
+    const prev=document.getElementById('csvPreview'); prev.innerHTML='';
+    const tbl=document.createElement('table'); tbl.innerHTML='<thead><tr><th>Symbol</th><th>Type</th><th>Label</th><th>Door #</th><th>Bitting</th></tr></thead>';
+    const tb=document.createElement('tbody'); const data=[];
+    rows.slice(1).forEach(r=>{
+      if(!r.length || r.every(x=>x.trim()==='')) return;
+      const sym=r[symIdx]?.trim()||'';
+      const typ=(typeIdx>=0? r[typeIdx].trim() : (sym.startsWith('CK')?'CK': (sym.startsWith('MK')?'MK':'CK')));
+      const lbl=(labelIdx>=0? r[labelIdx].trim() : ''); const dr=(doorIdx>=0? r[doorIdx].trim() : '');
+      const bits=chIdxs.map(i=>parseInt(r[i],10)).filter(n=>!isNaN(n)); if(bits.length!==chIdxs.length) return;
+      data.push({symbol:sym,type:typ,bits,label:lbl,door:dr});
+      const tr=document.createElement('tr'); tr.innerHTML=`<td>${sym}</td><td>${typ}</td><td>${lbl||'<span class="hint">—</span>'}</td><td>${dr||'<span class="hint">—</span>'}</td><td class="mono">${bits.join('-')}</td>`; tb.appendChild(tr);
+    });
+    tbl.appendChild(tb); prev.appendChild(tbl);
+    const actions=document.createElement('div'); actions.className='row'; actions.style.marginTop='10px';
+    const btn=document.createElement('button'); btn.className='btn gold'; btn.textContent='Generate Draft from CSV (Admin, MFA)'; actions.appendChild(btn); prev.appendChild(actions); prev.style.display='block';
+    btn.onclick=()=>{
+      if(!isAdmin()){ toast('Admin only'); return; }
+      if(!requireMFA()){ document.getElementById('mfaModal').showModal(); return; }
+      const pins=data[0]?.bits?.length||6, system='std';
+      const gmk=data.find(k=>k.type==='GMK')?.bits || new Array(pins).fill(5);
+      const mkMap={}; data.filter(k=>k.type==='MK').forEach(k=>{ mkMap[k.symbol.split(' ')[1]||k.symbol.replace('MK ','')]=k.bits; });
+      const keys=data.map(k=>{ let stacks=null; if(k.type==='CK'){ const fam=(k.symbol.replace('CK ','').charAt(0))||'A'; const mkBits=mkMap[fam]||gmk; stacks=k.bits.map((b,i)=>stacksFor(system,b,mkBits[i],gmk[i])); } return {symbol:k.symbol,type:k.type,bits:k.bits,stacks}; });
+      const chartId=id('chart:'); const draftObj={ chartId, system, pins, groups:1, cks:data.filter(k=>k.type==='CK').length, keys, createdBy:userId(), createdAt:Date.now(), status:'draft' };
+      setDraft(draftObj); log('import_csv_generate_admin', chartId); switchView('generator'); renderDraft(); document.getElementById('mk_publish').disabled=false;
+    };
+  };
+  reader.readAsText(file);
+};
+
+// ===== Print =====
+function printSheet(chart){
+  const labels=labelsStore()[chart.chartId]||{};
+  let rows='';
+  chart.keys.forEach(k=>{
+    const sym=k.symbol; const lbl=labels[sym]?.label||''; const door=labels[sym]?.door||''; const b=k.bits.join('-');
+    let stacks='—'; if(k.type==='CK' && k.stacks){ const per=k.stacks.map(s=>`Op[B:${s.operating.B}|M:${(s.operating.M.join('+')||'-')}|T:${s.operating.T}]`+(s.control?` / Ctl[B:${s.control.B}|C:${s.control.C}|T:${s.control.T}]`:'')).join(' , '); stacks=per; }
+    rows += `<tr><td>${sym}</td><td>${k.type}</td><td>${lbl}</td><td>${door}</td><td class="mono">${b}</td><td class="mono">${stacks}</td></tr>`;
+  });
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>${chart.chartId} – Pinning Sheet</title>
+    <style>body{font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial;margin:24px}h1{font-size:18px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ddd;padding:6px;text-align:left}.mono{font-family:ui-monospace,Consolas,Menlo,monospace}</style>
+    </head><body><h1>Pinning Sheet – ${chart.chartId}</h1><div>System: ${chart.system.toUpperCase()} · Pins: ${chart.pins} · Keys: ${chart.keys.length}</div>
+    <div style="font-size:11px;color:#666;margin:6px 0">Demo-only stacks. Watermark: ${actor()} @ ${new Date().toLocaleString()}</div>
+    <table><thead><tr><th>Symbol</th><th>Type</th><th>Label</th><th>Door #</th><th>Bitting</th><th>Stacks</th></tr></thead><tbody>${rows}</tbody></table>
+    <script>window.onload=function(){window.print()};<\/script></body></html>`;
+  const w=window.open('','_blank'); w.document.write(html); w.document.close();
+}
+
+// ===== Chat (Standard / Sensitive) =====
+function chatStore(){ return get(LS.chat,{standard:{}, sensitive:{} , revealed:[]}); }
+function setChat(v){ set(LS.chat,v); if(currentView==='chat') renderChat(); }
+let currentChatTab='standard';
+function renderChat(){
+  const st=chatStore(); const room=document.getElementById('chatRoom').value;
+  const msgs=st[currentChatTab][room]||[];
+  const list=document.getElementById('chatMsgs'); list.innerHTML='';
+  msgs.forEach(m=>{
+    const div=document.createElement('div'); div.className='msg'+(currentChatTab==='sensitive'?' sensitive':'');
+    const time=new Date(m.ts).toLocaleTimeString();
+    let body=''; 
+    if(currentChatTab==='sensitive' && !st.revealed.includes(m.id)){
+      body = `<span class="mask">••••••••••••••••••••••••</span> <span class="link" data-dec="${m.id}">Decrypt</span>`;
+    } else {
+      body = m.text.replace(/</g,'&lt;');
+    }
+    div.innerHTML=`<div class="hint">${time} · ${m.by}</div><div>${body}</div>`;
+    list.appendChild(div);
+    div.querySelector('[data-dec]')?.addEventListener('click',()=>decryptMessage(m.id, room));
+  });
+  list.scrollTop=list.scrollHeight;
+}
+function sendChat(){
+  const txt=document.getElementById('chatText').value.trim(); if(!txt) return;
+  const st=chatStore(); const room=document.getElementById('chatRoom').value;
+  const msg={id:id('M'), by:userId(), ts:Date.now(), text:txt};
+  st[currentChatTab][room]=st[currentChatTab][room]||[]; st[currentChatTab][room].push(msg); setChat(st);
+  log(currentChatTab==='sensitive'?'s_chat_message_sent':'chat_message_sent', `${room} / ${userId()}`);
+  document.getElementById('chatText').value='';
+}
+function decryptMessage(mid, room){
+  if(!requireMFA()){ document.getElementById('mfaModal').showModal(); toast('MFA required to view sensitive'); return; }
+  const reason=prompt('Reason for viewing sensitive message?','On-site work'); if(!reason) return;
+  const st=chatStore(); if(!st.revealed.includes(mid)) st.revealed.push(mid); setChat(st);
+  log('s_chat_decrypt_view', `${room} / ${userId()} :: ${mid} :: ${reason}`);
+}
+
+// ===== Requests center (generate + view access) =====
+function renderRequests(){
+  const wrap=document.getElementById('reqList'); const list=reqs(); wrap.innerHTML='';
+  if(!list.length){ wrap.innerHTML='<div class="card hint">No requests.</div>'; return; }
+  list.forEach(r=>{
+    const card=document.createElement('div'); card.className='card';
+    if(r.kind==='generate_request'){
+      card.innerHTML=`<div class="row" style="justify-content:space-between">
+        <div><strong>Generate Chart</strong> <span class="hint">requested by ${r.payload.requestedBy}</span></div>
+        <div class="row"><span class="pill ${r.status==='pending'?'warn':'ok'}">${r.status}</span>${isAdmin()?'<button class="btn gold" data-gen>Approve & Generate (MFA)</button>':''}</div>
+      </div>`;
+      if(isAdmin()) card.querySelector('[data-gen]').addEventListener('click',()=>{
+        if(!requireMFA()){ document.getElementById('mfaModal').showModal(); return; }
+        generateDraftFromParams(r.payload.params); r.status='approved'; setReqs(list); switchView('generator');
+      });
+    } else if(r.kind==='view_access'){
+      card.innerHTML=`<div class="row" style="justify-content:space-between">
+        <div><strong>View Access</strong> <span class="hint">${r.payload.clientId} / ${r.payload.asset}</span></div>
+        <div class="row"><span class="pill ${r.status==='pending'?'warn':'ok'}">${r.status}</span> ${isAdmin()?'<button class="btn gold" data-yes>Approve</button>':''}</div>
+      </div>`;
+      card.querySelector('[data-yes]')?.addEventListener('click',()=>{ r.status='approved'; setReqs(list); log('view_access_approved', `${r.payload.clientId}/${r.payload.asset}`); });
+    }
+    wrap.appendChild(card);
+  });
+}
+
+// ===== Ledger render with filters =====
+function renderLedger(){
+  const body=document.getElementById('ledgerBody'); const L=get(LS.ledger,[]); body.innerHTML='';
+  const fa=(document.getElementById('fltActor')?.value||'').toLowerCase();
+  const fx=(document.getElementById('fltAction')?.value||'').toLowerCase();
+  L.forEach((e,i)=>{
+    const obj=JSON.parse(e.payload);
+    if(fa && !obj.actor.toLowerCase().includes(fa)) return;
+    if(fx && !obj.action.toLowerCase().includes(fx)) return;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${L.length-i}</td><td>${new Date(obj.ts).toLocaleString()}</td><td>${obj.actor}</td><td>${obj.action}</td><td>${obj.record}</td><td class="mono">${e.prev.slice(0,8)}…</td><td class="mono">${e.hash.slice(0,12)}…</td>`;
+    body.appendChild(tr);
+  });
+}
+
+// ===== Chat handlers =====
+document.getElementById('chatSend').onclick=sendChat;
+document.querySelectorAll('[data-ctab]').forEach(b=> b.addEventListener('click',()=>{ currentChatTab=b.getAttribute('data-ctab'); renderChat(); }));
+document.getElementById('chatRoom').addEventListener('change', renderChat);
+
+// ===== MFA modal =====
+(function(){
+  const dlg=document.getElementById('mfaModal');
+  document.getElementById('mfaBtn').onclick=()=>dlg.showModal();
+  document.getElementById('mfaBtn2').onclick=()=>dlg.showModal();
+  document.getElementById('mfaCancel').onclick=()=>dlg.close();
+  document.getElementById('mfaPasskey').onclick=()=>{ const until=Date.now()+5*60*1000; setMfa({okUntil:until}); dlg.close(); toast('Passkey verified'); };
+  document.getElementById('mfaTotpBtn').onclick=()=>{ const code=document.getElementById('mfaTotp').value.trim(); if(code.length!==6){ toast('Enter 6 digits'); return;} const until=Date.now()+5*60*1000; setMfa({okUntil:until}); dlg.close(); toast('TOTP verified'); };
+})();
+
+// ===== Navigation =====
+let currentView='clients';
+function switchView(view){
+  currentView=view;
+  document.querySelectorAll('main section').forEach(s=>s.style.display='none');
+  document.getElementById('screen-'+view).style.display='block';
+  document.querySelectorAll('.nav .btn').forEach(b=>b.classList.toggle('gold', b.dataset.view===view));
+  if(view==='clients') renderClients(searchTerm());
+  if(view==='requests') renderRequests();
+  if(view==='generator') { renderDraft(); updateMfaBadges(); }
+  if(view==='import') updateMfaBadges();
+  if(view==='library') renderLibrary();
+  if(view==='ledger') renderLedger();
+  if(view==='chat') renderChat();
+}
+function bindNav(){ document.querySelectorAll('.nav .btn').forEach(b=> b.addEventListener('click',()=> switchView(b.dataset.view))); }
+
+// ===== Buttons =====
+document.getElementById('loginBtn').onclick=()=>{ role=document.getElementById('role').value; set(LS.role,role); setWM(); toast('Logged in as '+role); renderRequests(); renderClients(searchTerm()); renderDraft(); renderLibrary(); renderLedger(); renderChat(); };
+document.getElementById('searchBtn').onclick=()=>renderClients(searchTerm());
+document.getElementById('verifyBtn').onclick=verifyChain;
+document.getElementById('resetBtn').onclick=()=>{ if(confirm('Clear all demo data?')){ Object.values(LS).forEach(k=>localStorage.removeItem(k)); clients=clientsSeed.slice(); role='tech:Jordan'; set(LS.role, role); location.reload(); } };
+document.getElementById('mk_generate').onclick=generateChartAdmin;
+document.getElementById('mk_request').onclick=requestGenerationTech;
+document.getElementById('mk_publish').onclick=publishAndPlace;
+document.getElementById('applyFilters').onclick=renderLedger;
+document.getElementById('clearFilters').onclick=()=>{ document.getElementById('fltActor').value=''; document.getElementById('fltAction').value=''; renderLedger(); };
+
+// ===== Init =====
+document.getElementById('role').value=role;
+setWM(); bindNav(); switchView('clients'); updateMfaBadges(); updatePending(); renderLedger();
+</script>
+</body>
+</html>
